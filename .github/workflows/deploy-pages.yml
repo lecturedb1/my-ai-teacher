@@ -1,0 +1,46 @@
+name: Deploy web app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'lecturedb1/my-ai-teacher'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Build web app
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          : "${EXPO_PUBLIC_SUPABASE_URL:?Set the repository variable EXPO_PUBLIC_SUPABASE_URL}"
+          : "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set the repository variable EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY}"
+          npx expo export --platform web
+          cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        id: deployment
